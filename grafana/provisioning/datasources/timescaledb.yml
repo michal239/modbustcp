@@ -5,7 +5,8 @@ datasources:
     type: grafana-postgresql-datasource
     uid: timescaledb
     url: timescaledb:5432
-    user: postgres
+    # tylko do odczytu (rola tworzona przez migrację collectora)
+    user: grafana
     database: app
     isDefault: true
     jsonData:
@@ -13,5 +14,7 @@ datasources:
       sslmode: disable
       postgresVersion: 1600
       timescaledb: true
+      # odczyty są co 0,5 s; domyślny minimalny interwał (1 min) uśrednia wykresy do minut
+      timeInterval: 1s
     secureJsonData:
-      password: postgres
+      password: grafana

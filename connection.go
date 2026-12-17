@@ -17,7 +17,10 @@ const (
 type connection struct {
 	client   *modbus.ModbusClient
 	url      string
+	unitID   uint8
 	timeouts int
+	// failed is called after each unsuccessful connection attempt (optional).
+	failed func(error)
 }
 
 func (c *connection) open(ctx context.Context, reqs <-chan holdingRequest) bool {
@@ -25,10 +28,13 @@ func (c *connection) open(ctx context.Context, reqs <-chan holdingRequest) bool 
 		err := c.client.Open()
 		if err == nil {
 			c.timeouts = 0
-			log.Printf("connected to Modbus TCP device at %s (unit %d)", c.url, unitID)
+			log.Printf("connected to Modbus TCP device at %s (unit %d)", c.url, c.unitID)
 			return true
 		}
 		log.Printf("connect to %s failed: %v, retrying in %s", c.url, err, retryInterval)
+		if c.failed != nil {
+			c.failed(err)
+		}
 		if !waitRetry(ctx, retryInterval, reqs) {
 			return false
 		}

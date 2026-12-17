@@ -1,8 +1,8 @@
 # Collector Modbus TCP → TimescaleDB
 
-Program cyklicznie odczytuje rejestry przekształtnika DC-DC przez Modbus TCP i zapisuje je do TimescaleDB. Dane są widoczne w Grafanie.
+Program cyklicznie odczytuje rejestry przekształtników DC-DC przez Modbus TCP i zapisuje je do TimescaleDB. Dane są widoczne w Grafanie i w panelu HMI. Każde urządzenie jest odpytywane we własnej gorutynie, przez własne połączenie.
 
-Gdy połączenie z urządzeniem zostanie zerwane (błąd sieci, uszkodzona ramka albo 3 timeouty z rzędu), collector zamyka je i co 2 s próbuje połączyć się ponownie. W tym czasie panel rejestrów holding zgłasza brak połączenia.
+Gdy połączenie z urządzeniem zostanie zerwane (błąd sieci, uszkodzona ramka albo 3 timeouty z rzędu), collector zamyka je i co 2 s próbuje połączyć się ponownie. W tym czasie panel pokazuje brak połączenia, a w logu zdarzeń pojawia się alarm.
 
 ## Konfiguracja
 
@@ -10,10 +10,14 @@ Gdy połączenie z urządzeniem zostanie zerwane (błąd sieci, uszkodzona ramka
 
 ```yaml
 host: 10.0.10.21:502          # adres urządzenia (port domyślnie 502)
+device: ModbusTCP             # nazwa urządzenia w bazie
+# albo kilka urządzeń ze wspólną mapą rejestrów (zamiast host/device):
+# devices:
+#   - { name: dab-01, host: 10.0.10.21:502 }
+#   - { name: dab-02, host: 10.0.10.22:502, unit_id: 1 }
 polling_interval_ms: 500      # interwał odczytu w ms
 db_url: postgres://postgres:postgres@localhost:5432/app?sslmode=disable
-device: ModbusTCP             # nazwa urządzenia w bazie
-http_listen: ":8080"          # adres panelu rejestrów holding (domyślnie :8080)
+http_listen: ":8080"          # adres panelu HMI (domyślnie :8080)
 
 registers:
   - { name: rUHV,    address: 0, type: float32, every: 1, unit: V, description: "Napięcie obwodu pośredniczącego DC" }
@@ -29,31 +33,77 @@ Pola rejestru:
 - `type`: `float32` lub `uint32`;
 - `every`: zapisuj co N-ty odczyt (domyślnie 1);
 - `unit`, `description`: opcjonalne;
-- `min`, `max`: opcjonalny dozwolony zakres zapisu, tylko dla rejestrów `holding`.
+- `min`, `max`: opcjonalny dozwolony zakres zapisu, tylko dla rejestrów `holding`;
+- `group`, `label`, `overview`: opcjonalne, dla panelu (sekcja w panelu serwisowym i eksporcie CSV, krótka nazwa, pokazanie na ekranie Przegląd).
 
 Zakresy `min`/`max` w dołączonym `config.yaml` są wartościami zastępczymi. Przed użyciem na prawdziwym urządzeniu trzeba je zweryfikować z dokumentacją przekształtnika.
 
-## Panel rejestrów holding
+Sekcja `hmi` (opcjonalna) opisuje, jak panel interpretuje rejestry:
 
-Collector udostępnia stronę do zmiany rejestrów holding pod adresem z `http_listen`, domyślnie <http://localhost:8080>. Serwer startuje zaraz po wczytaniu konfiguracji, a program otwiera wtedy stronę w domyślnej przeglądarce. W Dockerze otwarcie przeglądarki się nie uda: w logu pojawi się tylko informacja, a stronę trzeba otworzyć ręcznie.
+```yaml
+hmi:
+  title: Stanowisko laboratoryjne
+  grafana_url: http://localhost:3000/d/converter-readings/?var-device={device}  # link z ekranów urządzenia
+  grafana_all_url: http://localhost:3000/d/converters-all/                      # link z widoku głównego
+  temp_warn: 45                          # podświetlanie temperatur (°C)
+  status:                                # tryb pracy: wartość rejestru → nazwa, kolor, rola
+    register: uStatus
+    states:
+      - { value: 4, key: work,  label: work,  color: "#1E7F4F", role: run }    # run: przepływ mocy, "W pracy"
+      - { value: 7, key: error, label: error, color: "#B3261E", role: fault }  # fault: pasek alarmu
+  alarms:                                # nazwane bity rejestru alarmów → zdarzenia w logu
+    register: uAlarms
+    bits: [{ bit: 2, name: Overcurrent_ILV }]
+  commands:                              # przyciski rozkazów: zapis wartości do rejestru holding
+    - { key: run, label: Start, sub: Uruchom, register: uConvertOnOff, value: 1 }   # from: [idle] ogranicza do stanów
+```
 
-Strona działa także wtedy, gdy nie ma połączenia z urządzeniem Modbus. Pokazuje wtedy listę rejestrów bez wartości i błąd połączenia. Po nawiązaniu połączenia wystarczy kliknąć **Odśwież**.
+Nazwy bitów `uAlarms` trzeba wziąć z dokumentacji przekształtnika. Bez nich panel pokazuje surową wartość rejestru.
 
-1. Strona odczytuje aktualne wartości z urządzenia (przycisk **Odśwież** robi to ponownie).
-2. Zmienione pola są podświetlone. Wartości są sprawdzane pod kątem typu (`uint32`: liczba całkowita) i zakresu `min`/`max`. Jako separator dziesiętny można użyć przecinka.
-3. **Pokaż zmiany** ponownie odczytuje urządzenie i pokazuje diff: wartość obecna → nowa. Jeśli wartość na urządzeniu zmieniła się od wczytania strony, diff to zaznacza.
-4. **Zapisz na urządzeniu** wysyła zapis. Po zapisie collector od razu odczytuje rejestry ponownie, a strona pokazuje, czy urządzenie zwraca wysłane wartości.
+## Panel HMI
 
-Zapis i odczyt przechodzą przez główną pętlę collectora (kanał), więc nie przeplatają się z cyklicznym odczytem na tym samym połączeniu Modbus. Serwer powtarza walidację niezależnie od strony. Wartość spoza zakresu lub nieznany rejestr kończy się błędem i nic nie jest zapisywane.
+Collector udostępnia panel pod adresem z `http_listen`, domyślnie <http://localhost:8080>. Serwer startuje po połączeniu z bazą i wykonaniu migracji, a program otwiera wtedy stronę w domyślnej przeglądarce. W Dockerze otwarcie przeglądarki się nie uda: w logu pojawi się tylko informacja, a stronę trzeba otworzyć ręcznie.
+
+Ekrany:
+
+- **Widok główny**: wszystkie przekształtniki, stan połączenia, moc, sprawność, temperatura, alarmy i edytowalny opis urządzenia.
+- **Przegląd**: stan pracy, alarmy, przyciski rozkazów, schemat DAB z bieżącymi pomiarami, nastawy i ostatnie zdarzenia. Pasek alarmu na dole pokazuje aktywny alarm.
+- **Panel serwisowy**: zmiana rejestrów holding. Zmienione pola są podświetlone, a wartości sprawdzane pod kątem typu i zakresu `min`/`max` (separator dziesiętny: przecinek lub kropka). **Przejrzyj i zapisz** ponownie odczytuje urządzenie i pokazuje zmiany do potwierdzenia, z zaznaczeniem wartości zmienionych na urządzeniu od wczytania. Po zapisie collector od razu odczytuje rejestry, a strona pokazuje, czy urządzenie zwraca wysłane wartości.
+- **Log zdarzeń**: alarmy (utrata połączenia, nazwane bity rejestru alarmów), zmiany nastaw, rozkazy i komunikaty collectora. Alarmy potwierdza się przyciskiem **Potwierdź**.
+- **Eksport CSV**: dane z bazy dla wybranego zakresu dat, urządzeń i rejestrów. Jeden wiersz na odczyt i urządzenie, separator `;`.
+
+Zapis i odczyt rejestrów holding przechodzą przez pętlę odpytującą danego urządzenia (kanał), więc nie przeplatają się z cyklicznym odczytem na tym samym połączeniu Modbus. Serwer powtarza walidację niezależnie od strony. Wartość spoza zakresu lub nieznany rejestr kończy się błędem i nic nie jest zapisywane.
 
 API:
 
 ```sh
-curl localhost:8080/api/holding                                             # odczyt
-curl -X POST -d '{"values":{"rKp_U":2.5}}' localhost:8080/api/holding       # zapis
+curl localhost:8080/api/meta                                                          # rejestry, stany, rozkazy
+curl localhost:8080/api/state                                                         # ostatnie odczyty i alarmy wszystkich urządzeń
+curl localhost:8080/api/devices/dab-01/holding                                        # odczyt rejestrów holding
+curl -X POST -d '{"values":{"rKp_U":2.5}}' localhost:8080/api/devices/dab-01/holding  # zapis
+curl -X POST -d '{"command":"run"}' localhost:8080/api/devices/dab-01/command         # rozkaz z hmi.commands
+curl localhost:8080/api/devices/dab-01/events?filter=unacked                          # log zdarzeń (all, active, unacked)
+curl -X POST -d '{"ids":[]}' localhost:8080/api/devices/dab-01/events/ack             # potwierdź wszystkie alarmy
+curl -X PUT -d '{"description":"Stanowisko A"}' localhost:8080/api/devices/dab-01/description
+curl 'localhost:8080/api/export.csv?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z&device=dab-01&register=rUHV'
 ```
 
-Panel nie ma autoryzacji: każdy, kto ma dostęp do portu, może zmieniać nastawy. Aby ograniczyć dostęp do lokalnej maszyny, ustaw `http_listen: "127.0.0.1:8080"` (przy uruchomieniu natywnym).
+Panel nie ma autoryzacji: każdy, kto ma dostęp do portu, może zmieniać nastawy i wysyłać rozkazy. Aby ograniczyć dostęp do lokalnej maszyny, ustaw `http_listen: "127.0.0.1:8080"` (przy uruchomieniu natywnym).
+
+## Grafana
+
+Dashboardy są w `grafana/dashboards` (folder „Przekształtnik”) i są połączone linkami u góry każdego z nich:
+
+- **Przekształtnik · szczegóły** (`converter-readings`): jeden przekształtnik. Bieżące wartości, stan pracy, status błędów i wersja oprogramowania, przebiegi zgrupowane (napięcia, prądy, moce, temperatury) i każdego parametru osobno, wartości obliczone (sprawność, straty mocy, bilans energii), własna formuła i nastawy.
+- **Przekształtnik · stan w chwili** (`converter-snapshot`): wszystkie rejestry do odczytu i zapisu oraz stan, błędy i wersja w wybranej chwili. Chwilę wpisuje się w polu „Chwila” (czas polski) albo wybiera kliknięciem punktu na wykresie: **Stan przekształtnika w tej chwili**.
+- **Przekształtnik · wyszukiwanie po wartości** (`converter-search`): odczyty i okresy, w których rejestr spełniał warunek, np. `rTmos1 > 45`. Kliknięcie czasu otwiera stan w tej chwili.
+- **Wszystkie przekształtniki** (`converters-all`): porównanie napięć, prądów, mocy, sprawności, temperatur elementów i kątów modulacji, bilans energii i podział mocy między przekształtniki.
+
+Wartości obliczone i formuły korzystają z widoku `readings_wide`: jeden wiersz na odczyt i urządzenie, jedna kolumna na rejestr (nazwy bez rozróżniania wielkości liter). Formułę wpisuje się w polu „Własna formuła”, np. `rPLV - rPHV`, `100 * rPLV / nullif(rPHV, 0)`, `rTmos1 - rTter1`. Stałą formułę można dodać, kopiując panel „Własna formuła” i zmieniając wyrażenie w zapytaniu. Po dodaniu rejestru do `config.yaml` trzeba go też dopisać do widoku (nowa migracja).
+
+Opisy rejestrów (`register_info`) i listę urządzeń (`device_info`) collector zapisuje do bazy przy starcie. Mapowanie stanów `uStatus` na nazwy i kolory jest w dashboardach powielone z `hmi.status`, więc przy zmianie trzeba je zaktualizować w obu miejscach.
+
+Grafana łączy się z bazą jako użytkownik `grafana` tylko do odczytu (tworzy go migracja), bo pola tekstowe dashboardów trafiają do zapytań SQL.
 
 ## Uruchomienie w Dockerze
 
@@ -69,7 +119,7 @@ Uruchomienie:
 docker compose up
 ```
 
-Grafana działa pod adresem <http://localhost:3000> (login `admin` / `admin`), a panel rejestrów holding pod <http://localhost:8080>.
+Grafana działa pod adresem <http://localhost:3000> (login `admin` / `admin`), a panel HMI pod <http://localhost:8080>.
 
 Przydatne komendy:
 

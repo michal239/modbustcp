@@ -20,8 +20,12 @@ type holdingRequest struct {
 }
 
 type holdingResponse struct {
-	values map[string]float64
-	err    error
+	// before holds the values read just before writing (only when writing).
+	before map[string]float64
+	// written is the number of writes that succeeded (in request order).
+	written int
+	values  map[string]float64
+	err     error
 }
 
 var errNotConnected = errors.New("not connected to the Modbus device")
@@ -51,19 +55,29 @@ func holdingBlocks(blocks []block) []block {
 	return out
 }
 
-func handleHolding(client *modbus.ModbusClient, blocks []block, req holdingRequest) error {
-	writeErr := writeHolding(client, req.writes)
-	values, readErr := readHolding(client, blocks)
-	err := writeErr
-	if err == nil {
-		err = readErr
+// handleHolding writes the requested values and reads all holding registers back.
+func handleHolding(client *modbus.ModbusClient, blocks []block, writes []holdingWrite) holdingResponse {
+	var resp holdingResponse
+	if len(writes) > 0 {
+		before, err := readHolding(client, blocks)
+		if err != nil {
+			return holdingResponse{err: err}
+		}
+		resp.before = before
 	}
-	req.reply <- holdingResponse{values: values, err: err}
-	return err
+	written, writeErr := writeHolding(client, writes)
+	values, readErr := readHolding(client, blocks)
+	resp.written = written
+	resp.values = values
+	resp.err = writeErr
+	if resp.err == nil {
+		resp.err = readErr
+	}
+	return resp
 }
 
-func writeHolding(client *modbus.ModbusClient, writes []holdingWrite) error {
-	for _, w := range writes {
+func writeHolding(client *modbus.ModbusClient, writes []holdingWrite) (int, error) {
+	for i, w := range writes {
 		var err error
 		if w.reg.Type == TypeFloat32 {
 			err = client.WriteFloat32(w.reg.Address, float32(w.value))
@@ -71,10 +85,10 @@ func writeHolding(client *modbus.ModbusClient, writes []holdingWrite) error {
 			err = client.WriteUint32(w.reg.Address, uint32(w.value))
 		}
 		if err != nil {
-			return fmt.Errorf("write %s: %w", w.reg.Name, err)
+			return i, fmt.Errorf("write %s: %w", w.reg.Name, err)
 		}
 	}
-	return nil
+	return len(writes), nil
 }
 
 func readHolding(client *modbus.ModbusClient, blocks []block) (map[string]float64, error) {

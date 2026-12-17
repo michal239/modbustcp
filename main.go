@@ -3,10 +3,10 @@ package main
 import (
 	"context"
 	"embed"
-	"fmt"
 	"log"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -14,15 +14,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	migrate "github.com/rubenv/sql-migrate"
-	"github.com/simonvetter/modbus"
 )
 
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
 
 const (
-	unitID = 1
-
 	dbMinConns = 2
 	dbMaxConns = 10
 )
@@ -58,16 +55,44 @@ func insertReadings(ctx context.Context, pool *pgxpool.Pool, rows [][]any) error
 	return err
 }
 
-func main() {
-	fmt.Println(os.Args)
+// syncMetadata stores register metadata and device names from the config, so
+// Grafana can show descriptions and units and list the devices.
+func syncMetadata(ctx context.Context, pool *pgxpool.Pool, cfg *Config) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
 
+	if _, err := tx.Exec(ctx, `DELETE FROM register_info`); err != nil {
+		return err
+	}
+	for i, r := range cfg.Registers {
+		if _, err := tx.Exec(ctx, `INSERT INTO register_info
+			(name, kind, type, unit, description, group_name, label, position)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			r.Name, r.Kind, r.Type, r.Unit, r.Description, r.Group, r.Label, i); err != nil {
+			return err
+		}
+	}
+	for _, d := range cfg.Devices {
+		if _, err := tx.Exec(ctx, `INSERT INTO device_info (device) VALUES ($1) ON CONFLICT DO NOTHING`, d.Name); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
+}
+
+func main() {
 	cfg, err := loadConfig()
 	if err != nil {
 		log.Fatalf("load config: %v", err)
 	}
-	modbusURL := cfg.ModbusURL()
-	log.Printf("config: host=%s, device=%s, polling interval=%s, %d registers",
-		cfg.Address(), cfg.Device, cfg.PollInterval(), len(cfg.Registers))
+	log.Printf("config: %d device(s), polling interval=%s, %d registers",
+		len(cfg.Devices), cfg.PollInterval(), len(cfg.Registers))
+	for _, d := range cfg.Devices {
+		log.Printf("device %s at %s (unit %d)", d.Name, d.Address(), d.UnitID)
+	}
 
 	blocks := planBlocks(cfg.Registers)
 	for _, b := range blocks {
@@ -76,22 +101,6 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-
-	holdingReqs := make(chan holdingRequest)
-	holdingBlks := holdingBlocks(blocks)
-	srv, panelURL, err := startServer(cfg, holdingReqs)
-	if err != nil {
-		log.Fatalf("http server: %v", err)
-	}
-	defer func() {
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = srv.Shutdown(shutdownCtx)
-	}()
-	log.Printf("holding registers panel at %s", panelURL)
-	if err := openBrowser(panelURL); err != nil {
-		log.Printf("cannot open browser: %v", err)
-	}
 
 	poolCfg, err := pgxpool.ParseConfig(cfg.DBURL)
 	if err != nil {
@@ -117,86 +126,44 @@ func main() {
 	if err = runMigrations(pool); err != nil {
 		log.Fatalf("run migrations: %v", err)
 	}
+	if err = syncMetadata(ctx, pool, cfg); err != nil {
+		log.Fatalf("store register metadata: %v", err)
+	}
 
-	client, err := modbus.NewClient(&modbus.ClientConfiguration{
-		URL:     modbusURL,
-		Timeout: 2 * time.Second,
-	})
+	c := &collector{
+		pool:     pool,
+		events:   &events{pool: pool},
+		blocks:   blocks,
+		holding:  holdingBlocks(blocks),
+		interval: cfg.PollInterval(),
+		hmi:      &cfg.HMI,
+	}
+	c.dbOK.Store(true)
+
+	devices := make([]*device, len(cfg.Devices))
+	for i, dc := range cfg.Devices {
+		devices[i] = newDevice(dc)
+	}
+
+	srv, panelURL, err := startServer(cfg, c, devices)
 	if err != nil {
-		log.Fatalf("modbus client config: %v", err)
+		log.Fatalf("http server: %v", err)
+	}
+	defer func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(shutdownCtx)
+	}()
+	log.Printf("HMI panel at %s", panelURL)
+	if err := openBrowser(panelURL); err != nil {
+		log.Printf("cannot open browser: %v", err)
 	}
 
-	if err = client.SetUnitId(unitID); err != nil {
-		log.Fatalf("set unit id: %v", err)
+	var wg sync.WaitGroup
+	for _, d := range devices {
+		wg.Go(func() { d.run(ctx, c) })
 	}
-
-	if err = client.SetEncoding(modbus.BIG_ENDIAN, modbus.HIGH_WORD_FIRST); err != nil {
-		log.Fatalf("set encoding: %v", err)
-	}
-
-	conn := &connection{client: client, url: modbusURL}
-	if !conn.open(ctx, holdingReqs) {
-		return
-	}
-	defer client.Close()
-
-	ticker := time.NewTicker(cfg.PollInterval())
-	defer ticker.Stop()
-
-	var poll uint64 // poll counter for per-register "every"
-
-	for {
-		select {
-		case <-ctx.Done():
-			log.Println("shutting down")
-			return
-		case req := <-holdingReqs:
-			if conn.lost(handleHolding(client, holdingBlks, req)) && !conn.reconnect(ctx, holdingReqs) {
-				return
-			}
-		case <-ticker.C:
-			reqStart := time.Now()
-			var rows [][]any
-			for i := range blocks {
-				b := &blocks[i]
-				if !b.anyDue(poll) {
-					continue
-				}
-				words, err := client.ReadRegisters(b.start, b.size, b.kind.modbusType())
-				if conn.lost(err) {
-					log.Printf("cannot read %s registers %d..%d: %v", b.kind, b.start, b.start+b.size-1, err)
-					if !conn.reconnect(ctx, holdingReqs) {
-						return
-					}
-					break
-				}
-				if err != nil {
-					log.Printf("cannot read %s registers %d..%d: %v", b.kind, b.start, b.start+b.size-1, err)
-					continue
-				}
-				for j := range b.regs {
-					r := &b.regs[j]
-					if !r.due(poll) {
-						continue
-					}
-					v := r.decode(b, words)
-					//if r.Type == TypeUint32 {
-					//	//log.Printf("%-9s = %d (0x%08X)", r.Name, uint32(v), uint32(v))
-					//} else {
-					//	//log.Printf("%-9s = %.3f", r.Name, v)
-					//}
-					rows = append(rows, []any{reqStart, cfg.Device, r.Name, v})
-				}
-			}
-			poll++
-			fmt.Println("registers read successfully, response time", time.Since(reqStart))
-
-			if len(rows) == 0 {
-				continue
-			}
-			if err := insertReadings(ctx, pool, rows); err != nil {
-				log.Printf("insert readings: %v", err)
-			}
-		}
-	}
+	<-ctx.Done()
+	log.Println("shutting down")
+	wg.Wait()
 }
