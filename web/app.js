@@ -234,22 +234,20 @@ function efficiency(d, flow) {
   return fmtNum(eta * 100, 1) + ' %';
 }
 
+// Only the bits defined in hmi.alarms.bits count; all other bits of the register are ignored.
 function alarmInfo(d) {
-  const v = value(d, app.meta.alarm_register);
-  if (v == null) return { code: '—', text: d && d.connected ? 'Brak danych' : 'Brak połączenia', on: false };
-  if (v === 0) return { code: hex(v), text: 'Brak aktywnych błędów', on: false };
-  const names = [];
-  let known = 0;
-  for (const b of app.meta.alarm_bits) {
-    known |= 1 << b.bit;
-    if ((v >>> b.bit) & 1) names.push(b.name);
-  }
-  const other = [];
-  for (let bit = 0; bit < 32; bit++) {
-    if (((v >>> bit) & 1) && !((known >>> bit) & 1)) other.push(bit);
-  }
-  if (other.length) names.push(`nieopisane ${plural(other.length, 'bit', 'bity', 'bitów')}: ${other.join(', ')}`);
-  return { code: hex(v), text: names.join(', '), on: true };
+  const raw = value(d, app.meta.alarm_register);
+  if (raw == null) return { code: '—', text: d && d.connected ? 'Brak danych' : 'Brak połączenia', on: false, bits: [] };
+  const bits = (app.meta.alarm_bits || []).filter(b => (raw >>> b.bit) & 1);
+  const v = bits.reduce((m, b) => (m | (1 << b.bit)) >>> 0, 0);
+  if (!bits.length) return { code: hex(v), text: 'Brak aktywnych błędów', on: false, bits };
+  return { code: hex(v), text: bits.map(b => b.name).join(', '), on: true, bits };
+}
+
+// Hover text for the alarm status: one line per active error, with its description.
+function alarmTitle(al) {
+  if (!al.bits.length) return al.text;
+  return al.bits.map(b => `bit ${b.bit} · ${b.name}${b.description ? ' — ' + b.description : ''}`).join('\n');
 }
 
 function isHot(v) {
@@ -635,6 +633,9 @@ function overviewView(name) {
   const status = h('div', { class: 'status-big', role: 'status' });
   const alCode = h('span', { class: 'alcode' });
   const alText = h('span', { style: 'font-weight: 600' });
+  const alBlock = h('div', { class: 'block', style: 'min-width: 200px' },
+    h('span', { class: 'caps' }, 'Status błędów ', h('span', { class: 'mono' }, app.meta.alarm_register)),
+    h('div', { class: 'alrow' }, alCode, alText));
   const cmdBox = h('div', { class: 'cmd-buttons', role: 'group', 'aria-label': 'Rozkazy przekształtnika' });
   const cmdButtons = app.meta.commands.map(c => {
     const kind = ['run', 'stop', 'reset'].includes(c.key) ? ' ' + c.key : '';
@@ -682,9 +683,7 @@ function overviewView(name) {
       h('div', { class: 'block' },
         h('h2', { id: 'ctl-title', class: 'caps' }, 'Stan pracy ', h('span', { class: 'mono' }, app.meta.status_register)),
         status),
-      h('div', { class: 'block', style: 'min-width: 200px' },
-        h('span', { class: 'caps' }, 'Status błędów ', h('span', { class: 'mono' }, app.meta.alarm_register)),
-        h('div', { class: 'alrow' }, alCode, alText)),
+      alBlock,
       h('div', { class: 'cmds' },
         cmdButtons.length ? cmdBox : h('span', { class: 'hint' },
           'Rozkazy nie są skonfigurowane. Dodaj je w sekcji hmi.commands pliku config.yaml (wartości z dokumentacji przekształtnika).'))),
@@ -723,6 +722,7 @@ function overviewView(name) {
     alCode.textContent = al.code;
     alCode.classList.toggle('on', al.on);
     alText.textContent = al.text;
+    alBlock.title = alarmTitle(al);
     for (const { c, b } of cmdButtons) b.disabled = busy || !commandAllowed(d, c);
 
     const flow = flowOf(d);
@@ -1372,10 +1372,38 @@ function navigate() {
   renderChrome();
 }
 
+// Favicon with the number of unacknowledged alarms: of all devices on the main view,
+// of the current device on its pages. White number on yellow; no favicon when there are none.
+function renderFavicon() {
+  const s = app.state;
+  if (!s) return;
+  const devs = app.route.dev ? s.devices.filter(d => d.name === app.route.dev) : s.devices;
+  const n = devs.reduce((sum, d) => sum + d.alarms.unacked, 0);
+  const text = n > 99 ? '99+' : String(n);
+  if (text === app.faviconText) return;
+  app.faviconText = text;
+
+  let link = document.getElementById('favicon');
+  if (!n) {
+    if (link) link.remove();
+    return;
+  }
+  if (!link) {
+    link = h('link', { id: 'favicon', rel: 'icon', type: 'image/svg+xml' });
+    document.head.append(link);
+  }
+  const size = { 1: 26, 2: 21, 3: 15 }[text.length];
+  const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">`
+    + `<rect width="32" height="32" rx="7" fill="#E8A317"/>`
+    + `<text x="16" y="16" dy="0.36em" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="${size}" fill="#FFFFFF">${text}</text></svg>`;
+  link.href = 'data:image/svg+xml,' + encodeURIComponent(icon);
+}
+
 function renderChrome() {
   renderChip();
   renderNav();
   renderFault();
+  renderFavicon();
   if (app.state && app.view.update) app.view.update(app.state);
 }
 

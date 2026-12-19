@@ -4,7 +4,9 @@
 // Register map (big endian, high word first) matches the device:
 //   - input registers: 18 REAL values at 0..35, 3 UDINT values at 36..41 (replayed,
 //     except uStatus, which follows uConvertOnOff, see statusFor, and the voltages,
-//     currents and power, which are synthetic while working, see workMeasurements);
+//     currents and power, which are synthetic while working, see workMeasurements;
+//     uAlarms additionally gets a random error bit for a while every few seconds,
+//     see alarmCycle);
 //   - holding registers: 15 REAL at 0..29, 6 UDINT at 30..41 (R/W settings kept
 //     in memory, starting from sample defaults, see settings).
 package main
@@ -16,6 +18,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"math/rand/v2"
 	"os"
 	"os/signal"
 	"sort"
@@ -39,6 +42,10 @@ const (
 
 	// uStatus input register (first UDINT after the 18 REAL values).
 	statusAddr = 18 * 2
+	// uAlarms input register (UDINT after uStatus).
+	alarmsAddr = statusAddr + 2
+	// uAlarms bits defined in the device documentation (0..22, see hmi.alarms in config.yaml).
+	alarmBits = 23
 	// uStatus values (see hmi.status in config.yaml).
 	statusIdle = 1
 	statusWork = 4
@@ -226,6 +233,7 @@ type handler struct {
 	cur     *frame
 	holding [holdingRegisters]uint16
 	status  uint32 // overrides the replayed uStatus
+	alarm   uint32 // OR-ed into the replayed uAlarms, see alarmCycle
 	starts  int    // number of switch-ons; every second one discharges
 }
 
@@ -252,6 +260,8 @@ func (h *handler) HandleInputRegisters(req *modbus.InputRegistersRequest) ([]uin
 	defer h.mu.RUnlock()
 	regs := h.cur.regs
 	regs[statusAddr], regs[statusAddr+1] = uint16(h.status>>16), uint16(h.status)
+	alarms := (uint32(regs[alarmsAddr])<<16 | uint32(regs[alarmsAddr+1])) | h.alarm
+	regs[alarmsAddr], regs[alarmsAddr+1] = uint16(alarms>>16), uint16(alarms)
 	if h.status == statusWork {
 		for i, v := range workMeasurements(time.Now(), h.discharging()) {
 			raw := math.Float32bits(v)
@@ -303,6 +313,36 @@ func (h *handler) HandleHoldingRegisters(req *modbus.HoldingRegistersRequest) ([
 	return append([]uint16(nil), h.holding[req.Addr:end]...), nil
 }
 
+// alarmCycle sets a random uAlarms error bit after every quiet period and clears it
+// after on, so the panel shows alarms being raised and cleared.
+func alarmCycle(h *handler, quiet, on time.Duration, stop <-chan struct{}) {
+	wait := func(d time.Duration) bool {
+		select {
+		case <-stop:
+			return false
+		case <-time.After(d):
+			return true
+		}
+	}
+	for {
+		if !wait(quiet) {
+			return
+		}
+		bit := rand.UintN(alarmBits)
+		h.mu.Lock()
+		h.alarm = 1 << bit
+		h.mu.Unlock()
+		log.Printf("uAlarms: error bit %d set for %s", bit, on)
+		if !wait(on) {
+			return
+		}
+		h.mu.Lock()
+		h.alarm = 0
+		h.mu.Unlock()
+		log.Printf("uAlarms: error bit %d cleared", bit)
+	}
+}
+
 // replay advances through frames with the recorded time gaps, looping forever.
 func replay(h *handler, frames []frame, stop <-chan struct{}) {
 	for i := 0; ; i = (i + 1) % len(frames) {
@@ -326,6 +366,8 @@ func replay(h *handler, frames []frame, stop <-chan struct{}) {
 func main() {
 	listen := flag.String("listen", "tcp://0.0.0.0:5502", "Modbus TCP listen URL")
 	unitID := flag.Uint("unit", 1, "Modbus unit id")
+	alarmEvery := flag.Duration("alarm-every", 20*time.Second, "time without a simulated uAlarms error (0 = no simulated errors)")
+	alarmFor := flag.Duration("alarm-for", 10*time.Second, "how long a simulated uAlarms error stays set")
 	flag.Parse()
 
 	frames, err := loadFrames()
@@ -354,6 +396,9 @@ func main() {
 
 	stop := make(chan struct{})
 	go replay(h, frames, stop)
+	if *alarmEvery > 0 {
+		go alarmCycle(h, *alarmEvery, *alarmFor, stop)
+	}
 
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)

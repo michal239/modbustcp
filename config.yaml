@@ -82,14 +82,39 @@ hmi:
       - { value: 5, key: discharged,   label: discharged }
       - { value: 6, key: emulator,     label: emulator,     color: "#0B5CAD" }
       - { value: 7, key: error,        label: error,        color: "#B3261E", role: fault }
-  # Nazwy bitów uAlarms trzeba wpisać z dokumentacji przekształtnika (przykład poniżej).
-  # Bez nich panel pokazuje surową wartość uAlarms.
+  # Bity uAlarms z dokumentacji przekształtnika. Każdy bit z listy zgłasza i kasuje alarm;
+  # bity spoza listy (23: nieużywany, 24–31: brak definicji) są całkowicie ignorowane.
+  # description jest pokazywany po najechaniu na status błędów w panelu.
   alarms:
     register: uAlarms
-    bits: []
-    #  - { bit: 2, name: Overcurrent_ILV }
+    bits:
+      - { bit: 0,  name: Overvoltage_UHV,           description: "przepięcie po stronie HV (szyna DC)" }
+      - { bit: 1,  name: Overvoltage_ULV,           description: "przepięcie po stronie LV (odbiornik/bateria)" }
+      - { bit: 2,  name: Undervoltage_UHV,          description: "za niskie napięcie HV" }
+      - { bit: 3,  name: Undervoltage_ULV,          description: "za niskie napięcie LV" }
+      - { bit: 4,  name: Overcurrent_IHV,           description: "przetężenie HV" }
+      - { bit: 5,  name: Overcurrent_ILV,           description: "przetężenie LV" }
+      - { bit: 6,  name: Undercurrent_IHV,          description: "za niski prąd HV" }
+      - { bit: 7,  name: Undercurrent_ILV,          description: "za niski prąd LV" }
+      - { bit: 8,  name: Driver_UCC21750_FL1 (HV),  description: "FAULT drivera bramek, strona HV" }
+      - { bit: 9,  name: Driver_UCC21750_FL2 (LV),  description: "FAULT drivera bramek, strona LV" }
+      - { bit: 10, name: Driver_UCC21750_RDY1 (HV), description: "driver HV nie zgłasza gotowości (RDY)" }
+      - { bit: 11, name: Driver_UCC21750_RDY2 (LV), description: "driver LV nie zgłasza gotowości (RDY)" }
+      - { bit: 12, name: Overcurrent_AC,            description: "przetężenie w obwodzie AC (transformator)" }
+      - { bit: 13, name: Supply_AVDD,               description: "błąd zasilania analogowego AVDD" }
+      - { bit: 14, name: Supply_12V,                description: "błąd zasilania 12 V" }
+      - { bit: 15, name: Supply_INTERFACE_PWR,      description: "błąd zasilania interfejsu" }
+      - { bit: 16, name: Supply_PWR_PRIM (HV),      description: "błąd zasilania strony pierwotnej (HV)" }
+      - { bit: 17, name: Supply_PWR_SEC (LV),       description: "błąd zasilania strony wtórnej (LV)" }
+      - { bit: 18, name: ULV_dont_discharge,        description: "strona LV nie rozładowała się" }
+      - { bit: 19, name: UHV_dont_discharge,        description: "strona HV nie rozładowała się" }
+      - { bit: 20, name: Conv_error,                description: "ogólny błąd przekształtnika" }
+      - { bit: 21, name: Precharge_ULV,             description: "nieudane wstępne ładowanie LV" }
+      - { bit: 22, name: Precharge_UHV,             description: "nieudane wstępne ładowanie HV" }
   # Klucz run/stop/reset wybiera kolor przycisku. from: [...] (stany ze status.states)
   # ogranicza, kiedy rozkaz jest dostępny; bez from przycisk działa przy każdym stanie.
   commands:
     - { key: run,  label: Start, sub: Uruchom,   register: uConvertOnOff, value: 1 }
     - { key: stop, label: Stop,  sub: Zatrzymaj, register: uConvertOnOff, value: 0 }
+    - { key: sleep,  label: Sleep,  sub: Uśpij,  register: uConvertSleep, value: 1 }
+    - { key: wakeup, label: Wakeup, sub: Wybudź, register: uConvertSleep, value: 0 }

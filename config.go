@@ -90,14 +90,15 @@ type StatusState struct {
 type AlarmsConfig struct {
 	// Register with alarm bits.
 	Register string `yaml:"register"`
-	// Named bits; each one raises and clears an alarm event. Other bits are only
-	// shown as the raw value.
+	// Named bits; each one raises and clears an alarm event. Other bits are ignored.
 	Bits []AlarmBit `yaml:"bits"`
 }
 
 type AlarmBit struct {
 	Bit  uint   `yaml:"bit" json:"bit"`
 	Name string `yaml:"name" json:"name"`
+	// Longer text shown on hover in the panel (optional).
+	Description string `yaml:"description" json:"description,omitempty"`
 }
 
 // CommandConfig is a button that writes Value to a holding register.
