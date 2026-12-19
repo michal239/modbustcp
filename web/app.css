@@ -164,6 +164,11 @@ a.chip:hover { color: var(--header-text); background: #2c3239; }
   border-radius: 8px;
   padding: 18px 20px;
 }
+/* Large screens (QHD, 21:9, 32:9): sections keep a fixed maximum width and are centered,
+   so they do not stretch across the whole window. Full HD and smaller stay full width. */
+@media (min-width: 2200px) {
+  .main section.card { width: 100%; max-width: 1200px; margin-inline: auto; }
+}
 .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; margin-bottom: 12px; }
 
 /* Buttons */

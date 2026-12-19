@@ -1,4 +1,6 @@
 -- +migrate Up
+CREATE EXTENSION IF NOT EXISTS timescaledb;
+
 CREATE TABLE register_readings (
     time     TIMESTAMPTZ      NOT NULL,
     device   TEXT             NOT NULL, -- device name from the config
