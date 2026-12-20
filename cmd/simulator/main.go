@@ -330,7 +330,8 @@ func alarmCycle(h *handler, quiet, on time.Duration, stop <-chan struct{}) {
 		}
 		bit := rand.UintN(alarmBits)
 		h.mu.Lock()
-		h.alarm = 1 << bit
+		// h.alarm = 0x0013
+		// h.alarm |= 1 << bit+1
 		h.mu.Unlock()
 		log.Printf("uAlarms: error bit %d set for %s", bit, on)
 		if !wait(on) {

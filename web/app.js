@@ -419,11 +419,11 @@ function mainView() {
   const el = h('div', { style: 'display: contents' },
     h('div', { class: 'page-head' },
       h('h1', {}, 'Widok główny'),
-      h('span', { class: 'muted' }, 'Przekształtniki DAB · wspólna mapa rejestrów · moc dodatnia: HV → LV')),
+      h('span', { class: 'muted' }, 'Przekształtniki DAB · wspólna mapa rejestrów · moc dodatnia: P → S')),
     h('div', { class: 'kpis' },
       kpiBox('conn', 'Połączone'),
       kpiBox('run', 'W pracy'),
-      kpiBox('plv', 'Bilans mocy LV'),
+      kpiBox('plv', 'Bilans mocy S'),
       kpiBox('al', 'Niepotwierdzone alarmy')),
     grid);
 
@@ -433,11 +433,11 @@ function mainView() {
     r.p = h('span', { class: 'p' });
     r.dir = h('span', { class: 'dir' });
     r.flow = h('div', { class: 'flowbar', 'aria-hidden': 'true' },
-      'HV',
+      'P',
       svg('<path d="M12 0L0 8l12 8z"/>', 10, { viewBox: '0 0 12 16', fill: 'currentColor', stroke: 'none', class: 'arr-rev', style: 'color: var(--accent)' }),
       h('div', { class: 'flow' }),
       svg('<path d="M0 0l12 8-12 8z"/>', 10, { viewBox: '0 0 12 16', fill: 'currentColor', stroke: 'none', class: 'arr-fwd', style: 'color: var(--accent)' }),
-      'LV');
+      'S');
     r.vals = {};
     const dv = (id, label) => {
       r.vals[id] = h('span');
@@ -451,7 +451,7 @@ function mainView() {
       h('div', { class: 'head' }, h('div', {}, h('h2', {}, name), r.host), r.tag),
       h('div', { style: 'display: flex; flex-direction: column; gap: 8px' },
         h('div', { class: 'power' }, r.p, r.dir), r.flow),
-      h('dl', { class: 'dev-vals' }, dv('uhv', 'U HV'), dv('ulv', 'U LV'), dv('eta', 'Sprawność'), dv('t', 'T maks.')),
+      h('dl', { class: 'dev-vals' }, dv('uhv', 'Up'), dv('ulv', 'Us'), dv('eta', 'Sprawność'), dv('t', 'T maks.')),
       r.desc,
       h('div', { class: 'foot' }, r.al, h('span', { style: 'flex: 1 1 auto' }),
         h('a', { class: 'btn outline', href: devPath(name) }, 'Otwórz', svg(ICON.arrow, 16))));
@@ -525,8 +525,8 @@ function mainView() {
       r.p.textContent = p == null ? '—' : (p >= 0.5 ? '+' : '') + fmtReg('rPLV', p);
       r.dir.className = 'dir' + (flow === 'none' ? ' none' : flow === 'idle' ? '' : ' active');
       r.dir.textContent = {
-        fwd: 'HV → LV · ładowanie',
-        rev: 'LV → HV · oddawanie',
+        fwd: 'P → S · ładowanie',
+        rev: 'S → P · rozładowywanie',
         idle: 'Brak przepływu',
         none: d.connected ? 'Brak danych' : `Brak danych od ${fmtWhen(d.since)}`,
       }[flow];
@@ -728,8 +728,8 @@ function overviewView(name) {
     const flow = flowOf(d);
     scheme.className = 'scheme ' + flow;
     flowText.textContent = {
-      fwd: 'P → S · ładowanie odbiornika',
-      rev: 'S → P · oddawanie energii do obwodu DC',
+      fwd: 'P → S · ładowanie',
+      rev: 'S → P · rozładowywanie',
       idle: 'Brak przepływu energii · przekształtnik nie pracuje',
       none: 'Brak danych',
     }[flow];

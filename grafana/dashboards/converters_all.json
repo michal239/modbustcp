@@ -1013,7 +1013,7 @@
           "rawQuery": true,
           "editorMode": "code",
           "format": "table",
-          "rawSql": "WITH s AS (\n  SELECT device, time, rphv, rplv,\n    lag(time) OVER w AS pt, lag(rphv) OVER w AS php, lag(rplv) OVER w AS plp\n  FROM readings_wide\n  WHERE device IN ($devices) AND $__timeFilter(time) AND rphv IS NOT NULL\n  WINDOW w AS (PARTITION BY device ORDER BY time)\n), e AS (\n  SELECT device, extract(epoch FROM time - pt) / 3.6e6 AS h, (rplv + plp) / 2 AS ps, (rphv + php) / 2 AS pp\n  FROM s WHERE pt IS NOT NULL AND time - pt < interval '10 seconds'\n)\nSELECT device AS \"Przekształtnik\",\n  sum(greatest(ps, 0) * h) AS \"Ładowanie S\",\n  sum(least(ps, 0) * h) AS \"Rozładowanie S\",\n  sum((pp - ps) * h) AS \"Straty\"\nFROM e\nGROUP BY 1\nORDER BY 1"
+          "rawSql": "WITH s AS (\n  SELECT device, time, rphv, rplv,\n    CASE WHEN time - lag(time) OVER w < interval '10 seconds' THEN 0 ELSE 1 END AS brk\n  FROM readings_wide\n  WHERE device IN ($devices) AND $__timeFilter(time) AND rphv IS NOT NULL AND rplv IS NOT NULL\n  WINDOW w AS (PARTITION BY device ORDER BY time)\n), g AS (\n  SELECT *, sum(brk) OVER (PARTITION BY device ORDER BY time) AS seg\n  FROM s\n), e AS (\n  SELECT device, extract(epoch FROM max(time) - min(time)) / 3.6e6 AS h,\n    average(time_weight('Linear', time, greatest(rplv, 0))) AS chg,\n    average(time_weight('Linear', time, least(rplv, 0))) AS dis,\n    average(time_weight('Linear', time, rphv - rplv)) AS loss\n  FROM g\n  GROUP BY device, seg\n  HAVING count(*) > 1\n)\nSELECT device AS \"Przekształtnik\",\n  sum(chg * h) AS \"Ładowanie S\",\n  sum(dis * h) AS \"Rozładowanie S\",\n  sum(loss * h) AS \"Straty\"\nFROM e\nGROUP BY 1\nORDER BY 1"
         }
       ],
       "fieldConfig": {
@@ -1065,7 +1065,7 @@
           "rawQuery": true,
           "editorMode": "code",
           "format": "table",
-          "rawSql": "WITH s AS (\n  SELECT device, time, rphv, rplv,\n    lag(time) OVER w AS pt, lag(rphv) OVER w AS php, lag(rplv) OVER w AS plp\n  FROM readings_wide\n  WHERE device IN ($devices) AND $__timeFilter(time) AND rphv IS NOT NULL\n  WINDOW w AS (PARTITION BY device ORDER BY time)\n), e AS (\n  SELECT device, extract(epoch FROM time - pt) / 3.6e6 AS h, (rplv + plp) / 2 AS ps, (rphv + php) / 2 AS pp\n  FROM s WHERE pt IS NOT NULL AND time - pt < interval '10 seconds'\n)\nSELECT device AS \"Przekształtnik\", sum(abs(ps) * h) AS \"Energia\"\nFROM e\nGROUP BY 1\nORDER BY 1"
+          "rawSql": "WITH s AS (\n  SELECT device, time, rphv, rplv,\n    CASE WHEN time - lag(time) OVER w < interval '10 seconds' THEN 0 ELSE 1 END AS brk\n  FROM readings_wide\n  WHERE device IN ($devices) AND $__timeFilter(time) AND rphv IS NOT NULL AND rplv IS NOT NULL\n  WINDOW w AS (PARTITION BY device ORDER BY time)\n), g AS (\n  SELECT *, sum(brk) OVER (PARTITION BY device ORDER BY time) AS seg\n  FROM s\n), e AS (\n  SELECT device, extract(epoch FROM max(time) - min(time)) / 3.6e6 AS h,\n    average(time_weight('Linear', time, abs(rplv))) AS en\n  FROM g\n  GROUP BY device, seg\n  HAVING count(*) > 1\n)\nSELECT device AS \"Przekształtnik\", sum(en * h) AS \"Energia\"\nFROM e\nGROUP BY 1\nORDER BY 1"
         }
       ],
       "fieldConfig": {
