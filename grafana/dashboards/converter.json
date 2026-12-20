@@ -1,42 +1,71 @@
 {
   "uid": "converter-readings",
-  "title": "Przekształtnik DC-DC",
+  "title": "Przekształtnik · szczegóły",
+  "description": "Przebiegi czasowe, wartości obliczone i nastawy jednego przekształtnika.",
   "tags": [
-    "modbus",
     "przeksztaltnik"
   ],
   "timezone": "browser",
-  "schemaVersion": 39,
-  "version": 2,
   "editable": true,
-  "refresh": "5s",
+  "schemaVersion": 39,
+  "version": 1,
   "time": {
     "from": "now-15m",
     "to": "now"
   },
+  "refresh": "10s",
+  "graphTooltip": 1,
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "przeksztaltnik"
+      ],
+      "title": "Dashboardy",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true
+    }
+  ],
   "templating": {
     "list": [
       {
         "name": "device",
-        "label": "Urządzenie",
+        "label": "Przekształtnik",
         "type": "query",
         "datasource": {
           "type": "grafana-postgresql-datasource",
           "uid": "timescaledb"
         },
-        "query": "SELECT DISTINCT device FROM register_readings WHERE time > now() - interval '7 days' ORDER BY 1",
-        "definition": "SELECT DISTINCT device FROM register_readings WHERE time > now() - interval '7 days' ORDER BY 1",
-        "refresh": 2,
+        "query": "SELECT device FROM device_info ORDER BY 1",
+        "definition": "SELECT device FROM device_info ORDER BY 1",
+        "refresh": 1,
         "includeAll": false,
         "multi": false,
         "sort": 1
+      },
+      {
+        "name": "formula",
+        "label": "Własna formuła",
+        "type": "textbox",
+        "query": "rPLV - rPHV",
+        "current": {
+          "text": "rPLV - rPHV",
+          "value": "rPLV - rPHV"
+        },
+        "description": "Wyrażenie SQL na kolumnach widoku readings_wide, np. rPLV - rPHV, 100 * rPLV / rPHV, rTmos1 - rTter1"
       }
     ]
   },
   "panels": [
     {
+      "id": 1,
       "type": "stat",
-      "title": "U HV (DC link)",
+      "title": "Up · rUHV",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
       "gridPos": {
         "x": 0,
         "y": 0,
@@ -46,28 +75,23 @@
       "targets": [
         {
           "refId": "A",
-          "format": "table",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT value\nFROM register_readings\nWHERE device = '$device' AND register = 'rUHV'\nORDER BY time DESC\nLIMIT 1"
+          "format": "time_series",
+          "rawSql": "SELECT time, value AS \"rUHV\" FROM register_readings\nWHERE device = '$device' AND register = 'rUHV' AND $__timeFilter(time)\nORDER BY time DESC LIMIT 1"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "volt",
-          "mappings": [],
           "decimals": 1,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          },
           "color": {
-            "mode": "thresholds"
+            "mode": "fixed",
+            "fixedColor": "text"
           }
         },
         "overrides": []
@@ -86,15 +110,16 @@
         "justifyMode": "center",
         "orientation": "auto"
       },
-      "id": 1,
+      "description": "Up · napięcie strony pierwotnej"
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Us · rULV",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "timescaledb"
-      }
-    },
-    {
-      "type": "stat",
-      "title": "U LV (odbiornik)",
+      },
       "gridPos": {
         "x": 3,
         "y": 0,
@@ -104,28 +129,23 @@
       "targets": [
         {
           "refId": "A",
-          "format": "table",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT value\nFROM register_readings\nWHERE device = '$device' AND register = 'rULV'\nORDER BY time DESC\nLIMIT 1"
+          "format": "time_series",
+          "rawSql": "SELECT time, value AS \"rULV\" FROM register_readings\nWHERE device = '$device' AND register = 'rULV' AND $__timeFilter(time)\nORDER BY time DESC LIMIT 1"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "volt",
-          "mappings": [],
           "decimals": 1,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          },
           "color": {
-            "mode": "thresholds"
+            "mode": "fixed",
+            "fixedColor": "text"
           }
         },
         "overrides": []
@@ -144,15 +164,16 @@
         "justifyMode": "center",
         "orientation": "auto"
       },
-      "id": 2,
+      "description": "Us · napięcie strony wtórnej"
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Ip · rIHV",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "timescaledb"
-      }
-    },
-    {
-      "type": "stat",
-      "title": "I HV",
+      },
       "gridPos": {
         "x": 6,
         "y": 0,
@@ -162,28 +183,23 @@
       "targets": [
         {
           "refId": "A",
-          "format": "table",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT value\nFROM register_readings\nWHERE device = '$device' AND register = 'rIHV'\nORDER BY time DESC\nLIMIT 1"
+          "format": "time_series",
+          "rawSql": "SELECT time, value AS \"rIHV\" FROM register_readings\nWHERE device = '$device' AND register = 'rIHV' AND $__timeFilter(time)\nORDER BY time DESC LIMIT 1"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "amp",
-          "mappings": [],
-          "decimals": 2,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          },
+          "decimals": 1,
           "color": {
-            "mode": "thresholds"
+            "mode": "fixed",
+            "fixedColor": "text"
           }
         },
         "overrides": []
@@ -202,15 +218,16 @@
         "justifyMode": "center",
         "orientation": "auto"
       },
-      "id": 3,
+      "description": "Ip · prąd strony pierwotnej"
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Is · rILV",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "timescaledb"
-      }
-    },
-    {
-      "type": "stat",
-      "title": "I LV",
+      },
       "gridPos": {
         "x": 9,
         "y": 0,
@@ -220,28 +237,23 @@
       "targets": [
         {
           "refId": "A",
-          "format": "table",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT value\nFROM register_readings\nWHERE device = '$device' AND register = 'rILV'\nORDER BY time DESC\nLIMIT 1"
+          "format": "time_series",
+          "rawSql": "SELECT time, value AS \"rILV\" FROM register_readings\nWHERE device = '$device' AND register = 'rILV' AND $__timeFilter(time)\nORDER BY time DESC LIMIT 1"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "amp",
-          "mappings": [],
-          "decimals": 2,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          },
+          "decimals": 1,
           "color": {
-            "mode": "thresholds"
+            "mode": "fixed",
+            "fixedColor": "text"
           }
         },
         "overrides": []
@@ -260,15 +272,16 @@
         "justifyMode": "center",
         "orientation": "auto"
       },
-      "id": 4,
+      "description": "Is · prąd strony wtórnej"
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Pp · rPHV",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "timescaledb"
-      }
-    },
-    {
-      "type": "stat",
-      "title": "P HV",
+      },
       "gridPos": {
         "x": 12,
         "y": 0,
@@ -278,28 +291,23 @@
       "targets": [
         {
           "refId": "A",
-          "format": "table",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT value\nFROM register_readings\nWHERE device = '$device' AND register = 'rPHV'\nORDER BY time DESC\nLIMIT 1"
+          "format": "time_series",
+          "rawSql": "SELECT time, value AS \"rPHV\" FROM register_readings\nWHERE device = '$device' AND register = 'rPHV' AND $__timeFilter(time)\nORDER BY time DESC LIMIT 1"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "watt",
-          "mappings": [],
           "decimals": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          },
           "color": {
-            "mode": "thresholds"
+            "mode": "fixed",
+            "fixedColor": "text"
           }
         },
         "overrides": []
@@ -318,15 +326,16 @@
         "justifyMode": "center",
         "orientation": "auto"
       },
-      "id": 5,
+      "description": "Pp · moc strony pierwotnej"
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Ps · rPLV",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "timescaledb"
-      }
-    },
-    {
-      "type": "stat",
-      "title": "P LV (bateria)",
+      },
       "gridPos": {
         "x": 15,
         "y": 0,
@@ -336,28 +345,23 @@
       "targets": [
         {
           "refId": "A",
-          "format": "table",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT value\nFROM register_readings\nWHERE device = '$device' AND register = 'rPLV'\nORDER BY time DESC\nLIMIT 1"
+          "format": "time_series",
+          "rawSql": "SELECT time, value AS \"rPLV\" FROM register_readings\nWHERE device = '$device' AND register = 'rPLV' AND $__timeFilter(time)\nORDER BY time DESC LIMIT 1"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "watt",
-          "mappings": [],
           "decimals": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          },
           "color": {
-            "mode": "thresholds"
+            "mode": "fixed",
+            "fixedColor": "text"
           }
         },
         "overrides": []
@@ -376,15 +380,16 @@
         "justifyMode": "center",
         "orientation": "auto"
       },
-      "id": 6,
+      "description": "Ps · moc strony wtórnej"
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Sprawność",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "timescaledb"
-      }
-    },
-    {
-      "type": "stat",
-      "title": "T max",
+      },
       "gridPos": {
         "x": 18,
         "y": 0,
@@ -394,36 +399,24 @@
       "targets": [
         {
           "refId": "A",
-          "format": "table",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT value\nFROM register_readings\nWHERE device = '$device' AND register = 'rTempMax'\nORDER BY time DESC\nLIMIT 1"
+          "format": "time_series",
+          "rawSql": "SELECT time, CASE WHEN rphv >= 5 THEN 100 * rplv / rphv WHEN rphv <= -5 THEN 100 * rphv / nullif(rplv, 0) END AS \"Sprawność\"\nFROM readings_wide\nWHERE device = '$device' AND $__timeFilter(time) AND rphv IS NOT NULL\nORDER BY time DESC LIMIT 1"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "celsius",
-          "mappings": [],
+          "unit": "percent",
           "decimals": 1,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 80
-              },
-              {
-                "color": "red",
-                "value": 100
-              }
-            ]
-          },
+          "noValue": "—",
           "color": {
-            "mode": "thresholds"
+            "mode": "fixed",
+            "fixedColor": "text"
           }
         },
         "overrides": []
@@ -442,15 +435,16 @@
         "justifyMode": "center",
         "orientation": "auto"
       },
-      "id": 7,
+      "description": "η = moc wyjściowa / moc wejściowa. Puste, gdy |Pp| < 5 W."
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Ostatni odczyt",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "timescaledb"
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Ostatni odczyt",
+      },
       "gridPos": {
         "x": 21,
         "y": 0,
@@ -460,27 +454,22 @@
       "targets": [
         {
           "refId": "A",
-          "format": "table",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT max(time) AS last\nFROM register_readings\nWHERE device = '$device'"
+          "format": "table",
+          "rawSql": "SELECT max(time) AS \"Ostatni odczyt\" FROM register_readings\nWHERE device = '$device' AND $__timeFilter(time)"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "dateTimeFromNow",
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          },
           "color": {
-            "mode": "thresholds"
+            "mode": "fixed",
+            "fixedColor": "text"
           }
         },
         "overrides": []
@@ -490,7 +479,7 @@
           "calcs": [
             "lastNotNull"
           ],
-          "fields": "",
+          "fields": "/.*/",
           "values": false
         },
         "colorMode": "value",
@@ -498,174 +487,256 @@
         "textMode": "value",
         "justifyMode": "center",
         "orientation": "auto"
-      },
-      "id": 8,
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "timescaledb"
       }
     },
     {
+      "id": 9,
       "type": "stat",
-      "title": "Status pracy (uStatus)",
+      "title": "Stan pracy · uStatus",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
       "gridPos": {
         "x": 0,
         "y": 4,
-        "w": 8,
-        "h": 3
+        "w": 6,
+        "h": 4
       },
       "targets": [
         {
           "refId": "A",
-          "format": "table",
-          "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT value\nFROM register_readings\nWHERE device = '$device' AND register = 'uStatus'\nORDER BY time DESC\nLIMIT 1"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "hex0x",
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
           },
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value",
-        "justifyMode": "center",
-        "orientation": "auto"
-      },
-      "id": 9,
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "timescaledb"
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Alarmy (uAlarms)",
-      "gridPos": {
-        "x": 8,
-        "y": 4,
-        "w": 8,
-        "h": 3
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT value\nFROM register_readings\nWHERE device = '$device' AND register = 'uAlarms'\nORDER BY time DESC\nLIMIT 1"
+          "format": "time_series",
+          "rawSql": "SELECT time, value AS \"uStatus\" FROM register_readings\nWHERE device = '$device' AND register = 'uStatus' AND $__timeFilter(time)\nORDER BY time DESC LIMIT 1"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "hex0x",
           "mappings": [
             {
               "type": "value",
               "options": {
                 "0": {
-                  "text": "Brak alarmów",
-                  "color": "green"
+                  "text": "no_connect",
+                  "color": "#B4237A",
+                  "index": 0
+                },
+                "1": {
+                  "text": "idle",
+                  "color": "#E8A317",
+                  "index": 1
+                },
+                "2": {
+                  "text": "precharge_LV",
+                  "color": "#5B626B",
+                  "index": 2
+                },
+                "3": {
+                  "text": "precharge_HV",
+                  "color": "#5B626B",
+                  "index": 3
+                },
+                "4": {
+                  "text": "work",
+                  "color": "#1E7F4F",
+                  "index": 4
+                },
+                "5": {
+                  "text": "discharged",
+                  "color": "#5B626B",
+                  "index": 5
+                },
+                "6": {
+                  "text": "emulator",
+                  "color": "#0B5CAD",
+                  "index": 6
+                },
+                "7": {
+                  "text": "error",
+                  "color": "#B3261E",
+                  "index": 7
                 }
               }
             }
           ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#5B626B"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "Status błędów · uAlarms",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT '0x' || lpad(upper(to_hex(value::bigint)), 8, '0') AS \"uAlarms\" FROM register_readings\nWHERE device = '$device' AND register = 'uAlarms' AND $__timeFilter(time)\nORDER BY time DESC LIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Wersja oprogramowania · uVersion",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT time, value AS \"uVersion\" FROM register_readings\nWHERE device = '$device' AND register = 'uVersion' AND $__timeFilter(time)\nORDER BY time DESC LIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "Temperatura maksymalna · rTempMax",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT time, value AS \"rTempMax\" FROM register_readings\nWHERE device = '$device' AND register = 'rTempMax' AND $__timeFilter(time)\nORDER BY time DESC LIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 1,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "text",
                 "value": null
               },
               {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value",
-        "justifyMode": "center",
-        "orientation": "auto"
-      },
-      "id": 10,
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "timescaledb"
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Wersja oprogramowania",
-      "gridPos": {
-        "x": 16,
-        "y": 4,
-        "w": 8,
-        "h": 3
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "format": "table",
-          "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT value\nFROM register_readings\nWHERE device = '$device' AND register = 'uVersion'\nORDER BY time DESC\nLIMIT 1"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+                "color": "#E8A317",
+                "value": 45
+              },
               {
-                "color": "blue",
-                "value": null
+                "color": "#B3261E",
+                "value": 70
               }
             ]
-          },
-          "color": {
-            "mode": "thresholds"
           }
         },
         "overrides": []
@@ -684,701 +755,1443 @@
         "justifyMode": "center",
         "orientation": "auto"
       },
-      "id": 11,
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "timescaledb"
-      }
+      "description": "Żółty od 45 °C, czerwony od 70 °C."
     },
     {
-      "type": "timeseries",
-      "title": "Napięcia",
-      "gridPos": {
-        "x": 0,
-        "y": 7,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "format": "time_series",
-          "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT\n  $__timeGroupAlias(time, $__interval),\n  CASE register\n    WHEN 'rUHV' THEN 'U HV'\n    WHEN 'rULV' THEN 'U LV'\n  END AS metric,\n  avg(value) AS value\nFROM register_readings\nWHERE $__timeFilter(time) AND device = '$device'\n  AND register IN ('rUHV', 'rULV')\nGROUP BY 1, 2\nORDER BY 1"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "volt",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "id": 12,
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "timescaledb"
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Prądy",
-      "gridPos": {
-        "x": 12,
-        "y": 7,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "format": "time_series",
-          "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT\n  $__timeGroupAlias(time, $__interval),\n  CASE register\n    WHEN 'rIHV' THEN 'I HV'\n    WHEN 'rILV' THEN 'I LV'\n  END AS metric,\n  avg(value) AS value\nFROM register_readings\nWHERE $__timeFilter(time) AND device = '$device'\n  AND register IN ('rIHV', 'rILV')\nGROUP BY 1, 2\nORDER BY 1"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "amp",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
       "id": 13,
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "timescaledb"
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Moc czynna",
-      "gridPos": {
-        "x": 0,
-        "y": 15,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "format": "time_series",
-          "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT\n  $__timeGroupAlias(time, $__interval),\n  CASE register\n    WHEN 'rPHV' THEN 'P HV'\n    WHEN 'rPLV' THEN 'P LV'\n  END AS metric,\n  avg(value) AS value\nFROM register_readings\nWHERE $__timeFilter(time) AND device = '$device'\n  AND register IN ('rPHV', 'rPLV')\nGROUP BY 1, 2\nORDER BY 1"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "watt",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "id": 14,
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "timescaledb"
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Temperatury MOSFET",
-      "gridPos": {
-        "x": 12,
-        "y": 15,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "format": "time_series",
-          "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT\n  $__timeGroupAlias(time, $__interval),\n  CASE register\n    WHEN 'rTempMax' THEN 'T max'\n    WHEN 'rTmos1' THEN 'MOSFET 1'\n    WHEN 'rTmos2' THEN 'MOSFET 2'\n    WHEN 'rTmos3' THEN 'MOSFET 3'\n    WHEN 'rTmos4' THEN 'MOSFET 4'\n  END AS metric,\n  avg(value) AS value\nFROM register_readings\nWHERE $__timeFilter(time) AND device = '$device'\n  AND register IN ('rTempMax', 'rTmos1', 'rTmos2', 'rTmos3', 'rTmos4')\nGROUP BY 1, 2\nORDER BY 1"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "celsius",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "id": 15,
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "timescaledb"
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Temperatury termistorów",
-      "gridPos": {
-        "x": 0,
-        "y": 23,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "format": "time_series",
-          "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT\n  $__timeGroupAlias(time, $__interval),\n  CASE register\n    WHEN 'rTter1' THEN 'Termistor 1'\n    WHEN 'rTter2' THEN 'Termistor 2'\n    WHEN 'rTter3' THEN 'Termistor 3'\n    WHEN 'rTter4' THEN 'Termistor 4'\n  END AS metric,\n  avg(value) AS value\nFROM register_readings\nWHERE $__timeFilter(time) AND device = '$device'\n  AND register IN ('rTter1', 'rTter2', 'rTter3', 'rTter4')\nGROUP BY 1, 2\nORDER BY 1"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "celsius",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "id": 16,
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "timescaledb"
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Kąty modulacji",
-      "gridPos": {
-        "x": 12,
-        "y": 23,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "format": "time_series",
-          "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT\n  $__timeGroupAlias(time, $__interval),\n  CASE register\n    WHEN 'rSPS' THEN 'SPS'\n    WHEN 'rDPS' THEN 'DPS'\n  END AS metric,\n  avg(value) AS value\nFROM register_readings\nWHERE $__timeFilter(time) AND device = '$device'\n  AND register IN ('rSPS', 'rDPS')\nGROUP BY 1, 2\nORDER BY 1"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "degree",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "id": 17,
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "timescaledb"
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Uchyb regulatora",
-      "gridPos": {
-        "x": 0,
-        "y": 31,
-        "w": 24,
-        "h": 6
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "format": "time_series",
-          "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT\n  $__timeGroupAlias(time, $__interval),\n  CASE register\n    WHEN 'rPIe' THEN 'rPIe'\n  END AS metric,\n  avg(value) AS value\nFROM register_readings\nWHERE $__timeFilter(time) AND device = '$device'\n  AND register IN ('rPIe')\nGROUP BY 1, 2\nORDER BY 1"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "id": 18,
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "timescaledb"
-      }
-    },
-    {
       "type": "row",
-      "title": "Nastawy (holding registers 4xxxx)",
+      "title": "Przebiegi zgrupowane",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 37,
+        "y": 8,
         "w": 24,
         "h": 1
       },
-      "panels": [],
-      "id": 19
+      "panels": []
     },
     {
-      "type": "stat",
-      "title": "Limity napięć",
+      "id": 14,
+      "type": "timeseries",
+      "title": "Napięcia",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 9,
         "w": 12,
-        "h": 4
+        "h": 8
       },
       "targets": [
         {
           "refId": "A",
-          "format": "table",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'rUHVmax'\n   ORDER BY time DESC LIMIT 1) AS \"U HV max\",\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'rUHVmin'\n   ORDER BY time DESC LIMIT 1) AS \"U HV min\",\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'rULVmax'\n   ORDER BY time DESC LIMIT 1) AS \"U LV max\",\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'rULVmin'\n   ORDER BY time DESC LIMIT 1) AS \"U LV min\""
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(r.time, $__interval),\n  coalesce(nullif(i.label, ''), r.register) AS metric,\n  avg(r.value) AS value\nFROM register_readings r JOIN register_info i ON i.name = r.register\nWHERE r.device = '$device' AND r.register IN ('rUHV', 'rULV') AND $__timeFilter(r.time)\nGROUP BY 1, 2\nORDER BY 1"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "volt",
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "purple",
-                "value": null
-              }
-            ]
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
           },
-          "color": {
-            "mode": "thresholds"
-          }
+          "unit": "volt",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
         },
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
         },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "justifyMode": "center",
-        "orientation": "auto"
-      },
-      "id": 20,
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "timescaledb"
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
       }
     },
     {
-      "type": "stat",
-      "title": "Napięcia ładowania",
+      "id": 15,
+      "type": "timeseries",
+      "title": "Prądy",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
       "gridPos": {
         "x": 12,
-        "y": 38,
-        "w": 6,
-        "h": 4
+        "y": 9,
+        "w": 12,
+        "h": 8
       },
       "targets": [
         {
           "refId": "A",
-          "format": "table",
-          "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'rUHVstart'\n   ORDER BY time DESC LIMIT 1) AS \"U HV start\",\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'rULVstart'\n   ORDER BY time DESC LIMIT 1) AS \"U LV start\""
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "volt",
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "purple",
-                "value": null
-              }
-            ]
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
           },
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "justifyMode": "center",
-        "orientation": "auto"
-      },
-      "id": 21,
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "timescaledb"
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Limity prądów",
-      "gridPos": {
-        "x": 18,
-        "y": 38,
-        "w": 6,
-        "h": 4
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'rIHVmax'\n   ORDER BY time DESC LIMIT 1) AS \"I HV max\",\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'rILVmax'\n   ORDER BY time DESC LIMIT 1) AS \"I LV max\""
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(r.time, $__interval),\n  coalesce(nullif(i.label, ''), r.register) AS metric,\n  avg(r.value) AS value\nFROM register_readings r JOIN register_info i ON i.name = r.register\nWHERE r.device = '$device' AND r.register IN ('rIHV', 'rILV') AND $__timeFilter(r.time)\nGROUP BY 1, 2\nORDER BY 1"
         }
       ],
       "fieldConfig": {
         "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
           "unit": "amp",
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "purple",
-                "value": null
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          }
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
         },
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
         },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "justifyMode": "center",
-        "orientation": "auto"
-      },
-      "id": 22,
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "timescaledb"
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
       }
     },
     {
-      "type": "stat",
-      "title": "Regulator PI",
+      "id": 16,
+      "type": "timeseries",
+      "title": "Moce",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
       "gridPos": {
         "x": 0,
-        "y": 42,
+        "y": 17,
         "w": 12,
-        "h": 4
+        "h": 8
       },
       "targets": [
         {
           "refId": "A",
-          "format": "table",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'rEref'\n   ORDER BY time DESC LIMIT 1) AS \"E ref\",\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'rKp_U'\n   ORDER BY time DESC LIMIT 1) AS \"Kp U\",\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'rki_U'\n   ORDER BY time DESC LIMIT 1) AS \"ki U\",\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'rKp_I'\n   ORDER BY time DESC LIMIT 1) AS \"Kp I\",\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'rki_I'\n   ORDER BY time DESC LIMIT 1) AS \"ki I\""
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(r.time, $__interval),\n  coalesce(nullif(i.label, ''), r.register) AS metric,\n  avg(r.value) AS value\nFROM register_readings r JOIN register_info i ON i.name = r.register\nWHERE r.device = '$device' AND r.register IN ('rPHV', 'rPLV') AND $__timeFilter(r.time)\nGROUP BY 1, 2\nORDER BY 1"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "purple",
-                "value": null
-              }
-            ]
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
           },
-          "color": {
-            "mode": "thresholds"
-          },
-          "decimals": 3
+          "unit": "watt",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
         },
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
         },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "justifyMode": "center",
-        "orientation": "auto"
-      },
-      "id": 23,
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "timescaledb"
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
       }
     },
     {
-      "type": "stat",
-      "title": "Kąty modulacji (tryb manualny)",
+      "id": 17,
+      "type": "timeseries",
+      "title": "Temperatury",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
       "gridPos": {
         "x": 12,
-        "y": 42,
+        "y": 17,
         "w": 12,
-        "h": 4
+        "h": 8
       },
       "targets": [
         {
           "refId": "A",
-          "format": "table",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'rSPSman'\n   ORDER BY time DESC LIMIT 1) AS \"SPS man\",\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'rDPSman'\n   ORDER BY time DESC LIMIT 1) AS \"DPS man\""
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(r.time, $__interval),\n  coalesce(nullif(i.label, ''), r.register) AS metric,\n  avg(r.value) AS value\nFROM register_readings r JOIN register_info i ON i.name = r.register\nWHERE r.device = '$device' AND r.register IN ('rTempMax', 'rTmos1', 'rTmos2', 'rTmos3', 'rTmos4', 'rTter1', 'rTter2', 'rTter3', 'rTter4') AND $__timeFilter(r.time)\nGROUP BY 1, 2\nORDER BY 1"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "degree",
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "purple",
-                "value": null
-              }
-            ]
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
           },
-          "color": {
-            "mode": "thresholds"
-          }
+          "unit": "celsius",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
         },
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
         },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "justifyMode": "center",
-        "orientation": "auto"
-      },
-      "id": 24,
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "timescaledb"
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
       }
     },
     {
-      "type": "stat",
-      "title": "Tryb pracy",
+      "id": 18,
+      "type": "row",
+      "title": "Przebiegi poszczególnych parametrów",
+      "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 46,
+        "y": 25,
         "w": 24,
-        "h": 4
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Up · napięcie strony pierwotnej · rUHV",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 8,
+        "h": 7
       },
       "targets": [
         {
           "refId": "A",
-          "format": "table",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'uState'\n   ORDER BY time DESC LIMIT 1) AS \"uState\",\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'uReg_side'\n   ORDER BY time DESC LIMIT 1) AS \"uReg_side\",\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'uMaster'\n   ORDER BY time DESC LIMIT 1) AS \"uMaster\",\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'uConvertOnOff'\n   ORDER BY time DESC LIMIT 1) AS \"uConvertOnOff\",\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'uConvertSleep'\n   ORDER BY time DESC LIMIT 1) AS \"uConvertSleep\",\n  (SELECT value FROM register_readings\n   WHERE device = '$device' AND register = 'uID'\n   ORDER BY time DESC LIMIT 1) AS \"uID\""
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(value) AS \"Up\"\nFROM register_readings\nWHERE device = '$device' AND register = 'rUHV' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "purple",
-                "value": null
-              }
-            ]
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
           },
+          "unit": "volt",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Us · napięcie strony wtórnej · rULV",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 26,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(value) AS \"Us\"\nFROM register_readings\nWHERE device = '$device' AND register = 'rULV' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "volt",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Ip · prąd strony pierwotnej · rIHV",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 26,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(value) AS \"Ip\"\nFROM register_readings\nWHERE device = '$device' AND register = 'rIHV' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "amp",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Is · prąd strony wtórnej · rILV",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(value) AS \"Is\"\nFROM register_readings\nWHERE device = '$device' AND register = 'rILV' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "amp",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Pp · moc strony pierwotnej · rPHV",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 33,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(value) AS \"Pp\"\nFROM register_readings\nWHERE device = '$device' AND register = 'rPHV' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "watt",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Ps · moc strony wtórnej · rPLV",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 33,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(value) AS \"Ps\"\nFROM register_readings\nWHERE device = '$device' AND register = 'rPLV' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "watt",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Temp. maksymalna · rTempMax",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(value) AS \"Temp. maksymalna\"\nFROM register_readings\nWHERE device = '$device' AND register = 'rTempMax' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "celsius",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Temp. tranzystora 1 · rTmos1",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 40,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(value) AS \"Temp. tranzystora 1\"\nFROM register_readings\nWHERE device = '$device' AND register = 'rTmos1' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "celsius",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "Temp. tranzystora 2 · rTmos2",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 40,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(value) AS \"Temp. tranzystora 2\"\nFROM register_readings\nWHERE device = '$device' AND register = 'rTmos2' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "celsius",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 28,
+      "type": "timeseries",
+      "title": "Temp. tranzystora 3 · rTmos3",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 47,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(value) AS \"Temp. tranzystora 3\"\nFROM register_readings\nWHERE device = '$device' AND register = 'rTmos3' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "celsius",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "Temp. tranzystora 4 · rTmos4",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 47,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(value) AS \"Temp. tranzystora 4\"\nFROM register_readings\nWHERE device = '$device' AND register = 'rTmos4' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "celsius",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 30,
+      "type": "timeseries",
+      "title": "Temp. radiatora · rTter1",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 47,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(value) AS \"Temp. radiatora\"\nFROM register_readings\nWHERE device = '$device' AND register = 'rTter1' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "celsius",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "Temp. dławika · rTter2",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 54,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(value) AS \"Temp. dławika\"\nFROM register_readings\nWHERE device = '$device' AND register = 'rTter2' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "celsius",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 32,
+      "type": "timeseries",
+      "title": "Temp. rdzenia trafo · rTter3",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 54,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(value) AS \"Temp. rdzenia trafo\"\nFROM register_readings\nWHERE device = '$device' AND register = 'rTter3' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "celsius",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 33,
+      "type": "timeseries",
+      "title": "Temp. uzwojenia trafo · rTter4",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 54,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(value) AS \"Temp. uzwojenia trafo\"\nFROM register_readings\nWHERE device = '$device' AND register = 'rTter4' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "celsius",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 34,
+      "type": "timeseries",
+      "title": "Kąt modulacji SPS · rSPS",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 61,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(value) AS \"Kąt modulacji SPS\"\nFROM register_readings\nWHERE device = '$device' AND register = 'rSPS' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "degree",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 35,
+      "type": "timeseries",
+      "title": "Kąt modulacji EPS · rDPS",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 61,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(value) AS \"Kąt modulacji EPS\"\nFROM register_readings\nWHERE device = '$device' AND register = 'rDPS' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "degree",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 36,
+      "type": "row",
+      "title": "Wartości obliczone",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 68,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 37,
+      "type": "timeseries",
+      "title": "Sprawność",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 69,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval),\n  avg(CASE WHEN rphv >= 5 THEN 100 * rplv / rphv WHEN rphv <= -5 THEN 100 * rphv / nullif(rplv, 0) END) AS \"Sprawność\"\nFROM readings_wide\nWHERE device = '$device' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "percent",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ],
+          "decimals": 1,
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "description": "η = Ps / Pp przy przepływie P → S, Pp / Ps przy przepływie S → P. Pomijane, gdy |Pp| < 5 W."
+    },
+    {
+      "id": 38,
+      "type": "timeseries",
+      "title": "Straty mocy",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 69,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval),\n  avg(rphv - rplv) AS \"Straty (Pp − Ps)\"\nFROM readings_wide\nWHERE device = '$device' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "unit": "watt",
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "description": "Pp − Ps. Dodatnie w obu kierunkach przepływu: tyle mocy zamienia się w ciepło."
+    },
+    {
+      "id": 39,
+      "type": "stat",
+      "title": "Bilans energii w zakresie czasu",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 69,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "WITH s AS (\n  SELECT time, rphv, rplv,\n    CASE WHEN time - lag(time) OVER w < interval '10 seconds' THEN 0 ELSE 1 END AS brk\n  FROM readings_wide\n  WHERE device = '$device' AND $__timeFilter(time) AND rphv IS NOT NULL AND rplv IS NOT NULL\n  WINDOW w AS (ORDER BY time)\n), g AS (\n  SELECT *, sum(brk) OVER (ORDER BY time) AS seg\n  FROM s\n), e AS (\n  SELECT extract(epoch FROM max(time) - min(time)) / 3.6e6 AS h,\n    average(time_weight('Linear', time, greatest(rplv, 0))) AS chg,\n    average(time_weight('Linear', time, least(rplv, 0))) AS dis,\n    average(time_weight('Linear', time, rphv - rplv)) AS loss\n  FROM g\n  GROUP BY seg\n  HAVING count(*) > 1\n)\nSELECT sum(chg * h) AS \"Ładowanie strony S\",\n       sum(dis * h) AS \"Rozładowanie strony S\",\n       sum(loss * h) AS \"Straty\"\nFROM e"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "decimals": 3,
           "color": {
-            "mode": "thresholds"
+            "mode": "fixed",
+            "fixedColor": "text"
           }
         },
         "overrides": []
@@ -1395,13 +2208,137 @@
         "graphMode": "none",
         "textMode": "value_and_name",
         "justifyMode": "center",
-        "orientation": "auto"
+        "orientation": "vertical"
       },
-      "id": 25,
+      "description": "Całka mocy Ps (ładowanie: Ps > 0, rozładowanie: Ps < 0) i strat Pp − Ps metodą trapezów. Przerwy w danych dłuższe niż 10 s są pomijane."
+    },
+    {
+      "id": 40,
+      "type": "timeseries",
+      "title": "Własna formuła: $formula",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 77,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(time, $__interval),\n  avg(${formula:raw}) AS \"$formula\"\nFROM readings_wide\nWHERE device = '$device' AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 10000,
+            "lineInterpolation": "linear"
+          },
+          "links": [
+            {
+              "title": "Stan przekształtnika w tej chwili",
+              "url": "/d/converter-snapshot/?var-device=${device}&var-chwila=${__value.time}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "description": "Formułę wpisuje się w polu „Własna formuła” na górze. Kolumny mają nazwy rejestrów (wielkość liter bez znaczenia): rUHV, rULV, rIHV, rILV, rPHV, rPLV, rTempMax, rTmos1–4, rTter1–4, rPIe, rSPS, rDPS, uStatus, uAlarms oraz nastawy. Przykłady: rPLV - rPHV, 100 * rPLV / nullif(rPHV, 0), rTmos1 - rTter1. Stałą formułę można dodać, kopiując ten panel i wpisując wyrażenie w zapytaniu."
+    },
+    {
+      "id": 41,
+      "type": "row",
+      "title": "Nastawy · rejestry holding",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 85,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 42,
+      "type": "table",
+      "title": "Nastawy na koniec zakresu czasu",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 86,
+        "w": 24,
+        "h": 20
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT i.name AS \"Rejestr\", i.description AS \"Opis\", i.group_name AS \"Grupa\",\n  r.value AS \"Wartość\", i.unit AS \"Jedn.\", r.time AS \"Odczyt\"\nFROM register_info i\nLEFT JOIN LATERAL (\n  SELECT time, value FROM register_readings\n  WHERE device = '$device' AND register = i.name AND time <= $__timeTo()::timestamptz\n    AND time > $__timeTo()::timestamptz - interval '1 day'\n  ORDER BY time DESC LIMIT 1\n) r ON true\nWHERE i.kind = 'holding'\nORDER BY i.position"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Odczyt"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
       }
     }
-  ]
+  ],
+  "annotations": {
+    "list": []
+  }
 }

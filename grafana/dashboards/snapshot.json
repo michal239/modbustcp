@@ -1,0 +1,439 @@
+{
+  "uid": "converter-snapshot",
+  "title": "Przekształtnik · stan w chwili",
+  "description": "Wartości wszystkich rejestrów, stan pracy, status błędów i wersja w wybranej chwili.",
+  "tags": [
+    "przeksztaltnik"
+  ],
+  "timezone": "browser",
+  "editable": true,
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "refresh": "",
+  "graphTooltip": 1,
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "przeksztaltnik"
+      ],
+      "title": "Dashboardy",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "device",
+        "label": "Przekształtnik",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "timescaledb"
+        },
+        "query": "SELECT device FROM device_info ORDER BY 1",
+        "definition": "SELECT device FROM device_info ORDER BY 1",
+        "refresh": 1,
+        "includeAll": false,
+        "multi": false,
+        "sort": 1
+      },
+      {
+        "name": "chwila",
+        "label": "Chwila",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "description": "Np. 2026-12-13 19:43:20 (czas polski). Puste: koniec wybranego zakresu czasu."
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "Jak wybrać chwilę",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+      },
+      "targets": [],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Wpisz datę i godzinę w polu **Chwila** (np. `2026-12-13 19:43:20`) albo zostaw je puste: wtedy liczy się koniec zakresu czasu w prawym górnym rogu. Na wykresach w dashboardzie *Przekształtnik · szczegóły* kliknij punkt i wybierz **Stan przekształtnika w tej chwili**. Pokazywany jest ostatni odczyt każdego rejestru z godziny przed tą chwilą."
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Chwila",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "WITH t AS (SELECT coalesce(\n  to_timestamp(substring(${chwila:sqlstring} from '^[0-9]+$')::bigint / 1000.0),\n  nullif(CASE WHEN ${chwila:sqlstring} ~ '^[0-9]+$' THEN '' ELSE ${chwila:sqlstring} END, '')::timestamp\n    AT TIME ZONE 'Europe/Warsaw',\n  $__timeTo()::timestamptz) AS at)\nSELECT at AS \"Chwila\" FROM t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeAsIso",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Stan pracy · uStatus",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 3,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "WITH t AS (SELECT coalesce(\n  to_timestamp(substring(${chwila:sqlstring} from '^[0-9]+$')::bigint / 1000.0),\n  nullif(CASE WHEN ${chwila:sqlstring} ~ '^[0-9]+$' THEN '' ELSE ${chwila:sqlstring} END, '')::timestamp\n    AT TIME ZONE 'Europe/Warsaw',\n  $__timeTo()::timestamptz) AS at)\nSELECT (SELECT value FROM register_readings WHERE device = '$device' AND register = 'uStatus' AND time <= t.at AND time > t.at - interval '1 hour' ORDER BY time DESC LIMIT 1) AS \"uStatus\" FROM t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "no_connect",
+                  "color": "#B4237A",
+                  "index": 0
+                },
+                "1": {
+                  "text": "idle",
+                  "color": "#E8A317",
+                  "index": 1
+                },
+                "2": {
+                  "text": "precharge_LV",
+                  "color": "#5B626B",
+                  "index": 2
+                },
+                "3": {
+                  "text": "precharge_HV",
+                  "color": "#5B626B",
+                  "index": 3
+                },
+                "4": {
+                  "text": "work",
+                  "color": "#1E7F4F",
+                  "index": 4
+                },
+                "5": {
+                  "text": "discharged",
+                  "color": "#5B626B",
+                  "index": 5
+                },
+                "6": {
+                  "text": "emulator",
+                  "color": "#0B5CAD",
+                  "index": 6
+                },
+                "7": {
+                  "text": "error",
+                  "color": "#B3261E",
+                  "index": 7
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#5B626B"
+          },
+          "noValue": "brak odczytu"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Status błędów · uAlarms",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 3,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "WITH t AS (SELECT coalesce(\n  to_timestamp(substring(${chwila:sqlstring} from '^[0-9]+$')::bigint / 1000.0),\n  nullif(CASE WHEN ${chwila:sqlstring} ~ '^[0-9]+$' THEN '' ELSE ${chwila:sqlstring} END, '')::timestamp\n    AT TIME ZONE 'Europe/Warsaw',\n  $__timeTo()::timestamptz) AS at)\nSELECT '0x' || lpad(upper(to_hex((SELECT value FROM register_readings WHERE device = '$device' AND register = 'uAlarms' AND time <= t.at AND time > t.at - interval '1 hour' ORDER BY time DESC LIMIT 1)::bigint)), 8, '0') AS \"uAlarms\" FROM t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "noValue": "brak odczytu"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Wersja oprogramowania · uVersion",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 3,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "WITH t AS (SELECT coalesce(\n  to_timestamp(substring(${chwila:sqlstring} from '^[0-9]+$')::bigint / 1000.0),\n  nullif(CASE WHEN ${chwila:sqlstring} ~ '^[0-9]+$' THEN '' ELSE ${chwila:sqlstring} END, '')::timestamp\n    AT TIME ZONE 'Europe/Warsaw',\n  $__timeTo()::timestamptz) AS at)\nSELECT (SELECT value FROM register_readings WHERE device = '$device' AND register = 'uVersion' AND time <= t.at AND time > t.at - interval '1 hour' ORDER BY time DESC LIMIT 1) AS \"uVersion\" FROM t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "noValue": "brak odczytu"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Rejestry do odczytu (input)",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "WITH t AS (SELECT coalesce(\n  to_timestamp(substring(${chwila:sqlstring} from '^[0-9]+$')::bigint / 1000.0),\n  nullif(CASE WHEN ${chwila:sqlstring} ~ '^[0-9]+$' THEN '' ELSE ${chwila:sqlstring} END, '')::timestamp\n    AT TIME ZONE 'Europe/Warsaw',\n  $__timeTo()::timestamptz) AS at)\nSELECT i.name AS \"Rejestr\", coalesce(nullif(i.label, ''), i.description) AS \"Nazwa\",\n  r.value AS \"Wartość\", i.unit AS \"Jedn.\", r.time AS \"Odczyt\"\nFROM t CROSS JOIN register_info i\nLEFT JOIN LATERAL (\n  SELECT time, value FROM register_readings\n  WHERE device = '$device' AND register = i.name AND time <= t.at AND time > t.at - interval '1 hour'\n  ORDER BY time DESC LIMIT 1\n) r ON true\nWHERE i.kind = 'input'\nORDER BY i.position"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Odczyt"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Rejestry do zapisu (holding)",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "timescaledb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "timescaledb"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "WITH t AS (SELECT coalesce(\n  to_timestamp(substring(${chwila:sqlstring} from '^[0-9]+$')::bigint / 1000.0),\n  nullif(CASE WHEN ${chwila:sqlstring} ~ '^[0-9]+$' THEN '' ELSE ${chwila:sqlstring} END, '')::timestamp\n    AT TIME ZONE 'Europe/Warsaw',\n  $__timeTo()::timestamptz) AS at)\nSELECT i.name AS \"Rejestr\", coalesce(nullif(i.label, ''), i.description) AS \"Nazwa\",\n  r.value AS \"Wartość\", i.unit AS \"Jedn.\", r.time AS \"Odczyt\"\nFROM t CROSS JOIN register_info i\nLEFT JOIN LATERAL (\n  SELECT time, value FROM register_readings\n  WHERE device = '$device' AND register = i.name AND time <= t.at AND time > t.at - interval '1 hour'\n  ORDER BY time DESC LIMIT 1\n) r ON true\nWHERE i.kind = 'holding'\nORDER BY i.position"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Odczyt"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    }
+  ],
+  "annotations": {
+    "list": []
+  }
+}
