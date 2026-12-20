@@ -1,15 +1,8 @@
-#host: 10.0.10.21:502
-#host: host.docker.internal:5502
 polling_interval_ms: 500
 db_url: postgres://postgres:postgres@timescaledb:5432/app?sslmode=disable
 
-#device: ModbusTCP
-
-# Kilka przekształtników zamiast host/device (wspólna mapa rejestrów):
 devices:
   - { name: dab-01, host: 10.0.10.21:502 }
-  - { name: sim-01, host: host.docker.internal:5502 }
-  - { name: sim-02, host: host.docker.internal:5503 }
 
 http_listen: ":8080"
 
